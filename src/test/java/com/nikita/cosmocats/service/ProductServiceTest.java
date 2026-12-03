@@ -1,142 +1,139 @@
 package com.nikita.cosmocats.service;
 
 import com.nikita.cosmocats.domain.Product;
-import com.nikita.cosmocats.exception.DuplicateProductNameException;
+import com.nikita.cosmocats.dto.ProductCreateRequest;
+import com.nikita.cosmocats.dto.ProductResponse;
 import com.nikita.cosmocats.exception.ProductNotFoundException;
-import org.junit.jupiter.api.BeforeEach;
+import com.nikita.cosmocats.mapper.ProductMapper;
+import com.nikita.cosmocats.repository.ProductRepository;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.extension.ExtendWith;
+import org.mockito.InjectMocks;
+import org.mockito.Mock;
+import org.mockito.Spy;
+import org.mockito.junit.jupiter.MockitoExtension;
+import org.springframework.data.domain.PageImpl;
+import org.springframework.data.domain.PageRequest;
+import org.springframework.data.domain.Sort;
 
 import java.math.BigDecimal;
 import java.util.List;
+import java.util.Optional;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.Mockito.*;
 
+@ExtendWith(MockitoExtension.class)
 class ProductServiceTest {
 
+    @Mock
+    private ProductRepository productRepository;
+
+    @Spy
+    private ProductMapper productMapper = new ProductMapper();
+
+    @InjectMocks
     private ProductService productService;
 
-    @BeforeEach
-    void setUp() {
-        productService = new ProductService();
+    @Test
+    void createProductShouldSaveAndReturnDto() {
+        Product savedEntity = new Product("Star Catnip", new BigDecimal("19.99"));
+        savedEntity.setId(1L);
+        when(productRepository.save(any(Product.class))).thenReturn(savedEntity);
+
+        ProductResponse saved = productService.createProduct(
+                new ProductCreateRequest("Star Catnip", new BigDecimal("19.99")));
+
+        assertThat(saved.id()).isEqualTo("1");
+        assertThat(saved.name()).isEqualTo("Star Catnip");
+        assertThat(saved.price()).isEqualByComparingTo("19.99");
+        verify(productRepository).save(any(Product.class));
     }
 
     @Test
-    void createProductShouldSaveAndReturnProduct() {
-        Product product = new Product("Star Catnip", new BigDecimal("19.99"));
+    void getAllProductsShouldReturnPagedSortedDtos() {
+        Product product = new Product("Galaxy Toy", new BigDecimal("9.99"));
+        product.setId(1L);
+        PageRequest expected = PageRequest.of(0, 10, Sort.by("id"));
+        when(productRepository.findAll(expected)).thenReturn(new PageImpl<>(List.of(product)));
 
-        Product saved = productService.createProduct(product);
+        List<ProductResponse> result = productService.getAllProducts(0, 10);
 
-        assertThat(saved.getId()).isNotBlank();
-        assertThat(saved.getName()).isEqualTo("Star Catnip");
-        assertThat(saved.getPrice()).isEqualByComparingTo("19.99");
-        assertThat(productService.count()).isEqualTo(1L);
+        assertThat(result).hasSize(1);
+        assertThat(result.get(0).id()).isEqualTo("1");
+        assertThat(result.get(0).name()).isEqualTo("Galaxy Toy");
     }
 
     @Test
-    void createProductShouldThrowWhenDuplicateNameExists() {
-        productService.createProduct(new Product("Galaxy Milk", new BigDecimal("15.00")));
+    void getProductByIdShouldReturnDtoWhenFound() {
+        Product product = new Product("Comet Laser", new BigDecimal("15.00"));
+        product.setId(1L);
+        when(productRepository.findById(1L)).thenReturn(Optional.of(product));
 
-        assertThatThrownBy(() -> productService.createProduct(new Product("galaxy milk", new BigDecimal("20.00"))))
-                .isInstanceOf(DuplicateProductNameException.class)
-                .hasMessageContaining("galaxy milk");
-    }
+        ProductResponse found = productService.getProductById(1L);
 
-    @Test
-    void getProductByIdShouldReturnProductWhenFound() {
-        Product saved = productService.createProduct(new Product("Comet Yarn", new BigDecimal("12.50")));
-
-        Product found = productService.getProductById(saved.getId());
-
-        assertThat(found.getId()).isEqualTo(saved.getId());
-        assertThat(found.getName()).isEqualTo("Comet Yarn");
-        assertThat(found.getPrice()).isEqualByComparingTo("12.50");
+        assertThat(found.id()).isEqualTo("1");
+        assertThat(found.price()).isEqualByComparingTo("15.00");
     }
 
     @Test
     void getProductByIdShouldThrowWhenUnknownId() {
-        assertThatThrownBy(() -> productService.getProductById("missing-id"))
+        when(productRepository.findById(99L)).thenReturn(Optional.empty());
+
+        assertThatThrownBy(() -> productService.getProductById(99L))
                 .isInstanceOf(ProductNotFoundException.class)
-                .hasMessageContaining("missing-id");
+                .hasMessageContaining("99");
     }
 
     @Test
-    void updateProductShouldModifyExistingProduct() {
-        Product saved = productService.createProduct(new Product("Star Collar", new BigDecimal("30.00")));
-        Product update = new Product("Star Collar Deluxe", new BigDecimal("45.50"));
+    void updateProductShouldModifySaveAndReturnDto() {
+        Product existing = new Product("Star Collar", new BigDecimal("30.00"));
+        existing.setId(1L);
+        when(productRepository.findById(1L)).thenReturn(Optional.of(existing));
+        when(productRepository.save(existing)).thenReturn(existing);
 
-        Product result = productService.updateProduct(saved.getId(), update);
+        ProductResponse result = productService.updateProduct(
+                1L, new ProductCreateRequest("Star Collar Deluxe", new BigDecimal("45.50")));
 
-        assertThat(result.getId()).isEqualTo(saved.getId());
-        assertThat(result.getName()).isEqualTo("Star Collar Deluxe");
-        assertThat(result.getPrice()).isEqualByComparingTo("45.50");
-    }
-
-    @Test
-    void updateProductShouldAllowKeepingSameNameForSameProduct() {
-        Product saved = productService.createProduct(new Product("Space Bed", new BigDecimal("50.00")));
-
-        Product result = productService.updateProduct(saved.getId(), new Product("Space Bed", new BigDecimal("55.00")));
-
-        assertThat(result.getPrice()).isEqualByComparingTo("55.00");
+        assertThat(result.id()).isEqualTo("1");
+        assertThat(result.name()).isEqualTo("Star Collar Deluxe");
+        assertThat(result.price()).isEqualByComparingTo("45.50");
+        verify(productRepository).save(existing);
     }
 
     @Test
     void updateProductShouldThrowWhenUnknownId() {
-        Product update = new Product("Comet Bowl", new BigDecimal("10.00"));
+        when(productRepository.findById(99L)).thenReturn(Optional.empty());
 
-        assertThatThrownBy(() -> productService.updateProduct("unknown-id", update))
-                .isInstanceOf(ProductNotFoundException.class)
-                .hasMessageContaining("unknown-id");
-    }
-
-    @Test
-    void updateProductShouldThrowWhenRenamingToExistingProductName() {
-        Product first = productService.createProduct(new Product("Star Tuna", new BigDecimal("10.00")));
-        productService.createProduct(new Product("Galaxy Treats", new BigDecimal("12.00")));
-
-        assertThatThrownBy(() -> productService.updateProduct(first.getId(), new Product("galaxy treats", new BigDecimal("15.00"))))
-                .isInstanceOf(DuplicateProductNameException.class);
-    }
-
-    @Test
-    void deleteProductShouldRemoveProduct() {
-        Product saved = productService.createProduct(new Product("Space Laser", new BigDecimal("9.99")));
-
-        productService.deleteProduct(saved.getId());
-
-        assertThat(productService.count()).isZero();
-        assertThatThrownBy(() -> productService.getProductById(saved.getId()))
+        assertThatThrownBy(() -> productService.updateProduct(
+                99L, new ProductCreateRequest("Comet Bowl", new BigDecimal("10.00"))))
                 .isInstanceOf(ProductNotFoundException.class);
+    }
+
+    @Test
+    void deleteProductShouldDeleteWhenExists() {
+        when(productRepository.existsById(1L)).thenReturn(true);
+
+        productService.deleteProduct(1L);
+
+        verify(productRepository).deleteById(1L);
     }
 
     @Test
     void deleteProductShouldThrowWhenUnknownId() {
-        assertThatThrownBy(() -> productService.deleteProduct("unknown-id"))
+        when(productRepository.existsById(99L)).thenReturn(false);
+
+        assertThatThrownBy(() -> productService.deleteProduct(99L))
                 .isInstanceOf(ProductNotFoundException.class);
+        verify(productRepository, never()).deleteById(anyLong());
     }
 
     @Test
-    void getAllProductsShouldReturnPagedNonOverlappingResults() {
-        for (int i = 1; i <= 5; i++) {
-            Product product = new Product("Galaxy Toy " + i, BigDecimal.valueOf(10L * i));
-            product.setId("id-" + i);
-            productService.createProduct(product);
-        }
+    void countShouldReturnRepositoryCount() {
+        when(productRepository.count()).thenReturn(5L);
 
-        List<Product> firstPage = productService.getAllProducts(0, 2);
-        List<Product> secondPage = productService.getAllProducts(1, 2);
-        List<Product> lastPage = productService.getAllProducts(2, 2);
-        List<Product> emptyPage = productService.getAllProducts(5, 2);
-
-        assertThat(firstPage).extracting(Product::getId).containsExactly("id-1", "id-2");
-        assertThat(secondPage).extracting(Product::getId).containsExactly("id-3", "id-4");
-        assertThat(lastPage).extracting(Product::getId).containsExactly("id-5");
-        assertThat(emptyPage).isEmpty();
-    }
-
-    @Test
-    void countShouldReturnZeroWhenDatabaseIsEmpty() {
-        assertThat(productService.count()).isZero();
+        assertThat(productService.count()).isEqualTo(5L);
     }
 }

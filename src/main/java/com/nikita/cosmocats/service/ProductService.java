@@ -1,64 +1,69 @@
 package com.nikita.cosmocats.service;
 
 import com.nikita.cosmocats.domain.Product;
-import com.nikita.cosmocats.exception.DuplicateProductNameException;
+import com.nikita.cosmocats.dto.ProductCreateRequest;
+import com.nikita.cosmocats.dto.ProductResponse;
 import com.nikita.cosmocats.exception.ProductNotFoundException;
+import com.nikita.cosmocats.mapper.ProductMapper;
+import com.nikita.cosmocats.repository.ProductRepository;
+import org.springframework.data.domain.PageRequest;
+import org.springframework.data.domain.Sort;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
 
-import java.util.Comparator;
 import java.util.List;
-import java.util.Map;
-import java.util.concurrent.ConcurrentHashMap;
 
 @Service
 public class ProductService {
-    private final Map<String, Product> productDatabase = new ConcurrentHashMap<>();
 
-    public Product createProduct(Product product) {
-        boolean duplicate = productDatabase.values().stream()
-                .anyMatch(existing -> existing.getName().equalsIgnoreCase(product.getName()));
-        if (duplicate) {
-            throw new DuplicateProductNameException(product.getName());
-        }
-        productDatabase.put(product.getId(), product);
-        return product;
+    private final ProductRepository productRepository;
+    private final ProductMapper productMapper;
+
+    public ProductService(ProductRepository productRepository, ProductMapper productMapper) {
+        this.productRepository = productRepository;
+        this.productMapper = productMapper;
     }
 
-    public List<Product> getAllProducts(int page, int size) {
-        return productDatabase.values().stream()
-                .sorted(Comparator.comparing(Product::getId))
-                .skip((long) page * size)
-                .limit(size)
+    @Transactional
+    public ProductResponse createProduct(ProductCreateRequest request) {
+        Product saved = productRepository.save(productMapper.toProduct(request));
+        return productMapper.toProductDto(saved);
+    }
+
+    @Transactional(readOnly = true)
+    public List<ProductResponse> getAllProducts(int page, int size) {
+        return productRepository.findAll(PageRequest.of(page, size, Sort.by("id")))
+                .stream()
+                .map(productMapper::toProductDto)
                 .toList();
     }
 
-    public Product getProductById(String id) {
-        Product product = productDatabase.get(id);
-        if (product == null) {
+    @Transactional(readOnly = true)
+    public ProductResponse getProductById(Long id) {
+        Product product = productRepository.findById(id)
+                .orElseThrow(() -> new ProductNotFoundException(id));
+        return productMapper.toProductDto(product);
+    }
+
+    @Transactional
+    public ProductResponse updateProduct(Long id, ProductCreateRequest request) {
+        Product existing = productRepository.findById(id)
+                .orElseThrow(() -> new ProductNotFoundException(id));
+        existing.setName(request.name());
+        existing.setPrice(request.price());
+        return productMapper.toProductDto(productRepository.save(existing));
+    }
+
+    @Transactional
+    public void deleteProduct(Long id) {
+        if (!productRepository.existsById(id)) {
             throw new ProductNotFoundException(id);
         }
-        return product;
+        productRepository.deleteById(id);
     }
 
-    public Product updateProduct(String id, Product updated) {
-        Product existing = getProductById(id);
-        boolean duplicate = productDatabase.values().stream()
-                .anyMatch(p -> !p.getId().equals(id) && p.getName().equalsIgnoreCase(updated.getName()));
-        if (duplicate) {
-            throw new DuplicateProductNameException(updated.getName());
-        }
-        existing.setName(updated.getName());
-        existing.setPrice(updated.getPrice());
-        return existing;
-    }
-
-    public void deleteProduct(String id) {
-        if (productDatabase.remove(id) == null) {
-            throw new ProductNotFoundException(id);
-        }
-    }
-
+    @Transactional(readOnly = true)
     public long count() {
-        return productDatabase.size();
+        return productRepository.count();
     }
 }

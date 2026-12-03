@@ -4,6 +4,7 @@ import java.math.BigDecimal;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
+import java.util.Objects;
 import java.util.UUID;
 
 public class Cart {
@@ -20,8 +21,8 @@ public class Cart {
         products.add(product);
     }
 
-    public void removeProduct(String productId) {
-        products.removeIf(p -> p.getId().equals(productId));
+    public void removeProduct(Long productId) {
+        products.removeIf(p -> Objects.equals(p.getId(), productId));
     }
 
     public BigDecimal getTotalPrice() {

@@ -1,17 +1,27 @@
 package com.nikita.cosmocats.domain;
 
-import java.util.UUID;
+import jakarta.persistence.*;
 
+@Entity
+@Table(name = "categories")
 public class Category {
-    private String id = UUID.randomUUID().toString();
+
+    @Id
+    @GeneratedValue(strategy = GenerationType.SEQUENCE, generator = "categories_seq_gen")
+    @SequenceGenerator(name = "categories_seq_gen", sequenceName = "categories_seq", allocationSize = 1)
+    private Long id;
+
+    @Column(nullable = false, unique = true, length = 100)
     private String name;
+
+    public Category() {}
 
     public Category(String name) {
         setName(name);
     }
 
-    public String getId() { return id; }
-    public void setId(String id) { this.id = id; }
+    public Long getId() { return id; }
+    public void setId(Long id) { this.id = id; }
 
     public String getName() { return name; }
     public void setName(String name) {

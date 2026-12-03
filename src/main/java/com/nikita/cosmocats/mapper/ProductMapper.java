@@ -9,7 +9,8 @@ import org.springframework.stereotype.Component;
 public class ProductMapper {
 
     public ProductResponse toProductDto(Product product) {
-        return new ProductResponse(product.getId(), product.getName(), product.getPrice());
+        String id = product.getId() != null ? product.getId().toString() : null;
+        return new ProductResponse(id, product.getName(), product.getPrice());
     }
 
     public Product toProduct(ProductCreateRequest dto) {

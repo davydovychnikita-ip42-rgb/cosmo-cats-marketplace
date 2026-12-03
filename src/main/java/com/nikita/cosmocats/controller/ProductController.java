@@ -1,10 +1,8 @@
 package com.nikita.cosmocats.controller;
 
-import com.nikita.cosmocats.domain.Product;
 import com.nikita.cosmocats.dto.PagedResponse;
 import com.nikita.cosmocats.dto.ProductCreateRequest;
 import com.nikita.cosmocats.dto.ProductResponse;
-import com.nikita.cosmocats.mapper.ProductMapper;
 import com.nikita.cosmocats.service.ProductService;
 import jakarta.validation.Valid;
 import org.springframework.http.HttpStatus;
@@ -18,46 +16,38 @@ import java.util.List;
 public class ProductController {
 
     private final ProductService productService;
-    private final ProductMapper productMapper;
 
-    public ProductController(ProductService productService, ProductMapper productMapper) {
+    public ProductController(ProductService productService) {
         this.productService = productService;
-        this.productMapper = productMapper;
     }
 
     @PostMapping
     public ResponseEntity<ProductResponse> createProduct(@Valid @RequestBody ProductCreateRequest request) {
-        Product domain = productMapper.toProduct(request);
-        Product saved = productService.createProduct(domain);
-        return ResponseEntity.status(HttpStatus.CREATED).body(productMapper.toProductDto(saved));
+        return ResponseEntity.status(HttpStatus.CREATED).body(productService.createProduct(request));
     }
 
     @GetMapping
     public PagedResponse<ProductResponse> getProducts(
             @RequestParam(defaultValue = "0") int page,
             @RequestParam(defaultValue = "10") int size) {
-        List<ProductResponse> content = productService.getAllProducts(page, size).stream()
-                .map(productMapper::toProductDto)
-                .toList();
+        List<ProductResponse> content = productService.getAllProducts(page, size);
         return new PagedResponse<>(content, page, size, productService.count());
     }
 
     @GetMapping("/{id}")
-    public ResponseEntity<ProductResponse> getProductById(@PathVariable String id) {
-        Product product = productService.getProductById(id);
-        return ResponseEntity.ok(productMapper.toProductDto(product));
+    public ResponseEntity<ProductResponse> getProductById(@PathVariable Long id) {
+        return ResponseEntity.ok(productService.getProductById(id));
     }
 
     @PutMapping("/{id}")
     public ResponseEntity<ProductResponse> updateProduct(
-            @PathVariable String id,
+            @PathVariable Long id,
             @Valid @RequestBody ProductCreateRequest request) {
-        Product updated = productService.updateProduct(id, productMapper.toProduct(request));
-        return ResponseEntity.ok(productMapper.toProductDto(updated));
+        return ResponseEntity.ok(productService.updateProduct(id, request));
     }
 
     @DeleteMapping("/{id}")
-    public ResponseEntity<Void> deleteProduct(@PathVariable String id) {
+    public ResponseEntity<Void> deleteProduct(@PathVariable Long id) {
         productService.deleteProduct(id);
         return ResponseEntity.noContent().build();
     }
