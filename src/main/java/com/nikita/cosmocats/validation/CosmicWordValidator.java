@@ -2,6 +2,7 @@ package com.nikita.cosmocats.validation;
 
 import jakarta.validation.ConstraintValidator;
 import jakarta.validation.ConstraintValidatorContext;
+
 import java.util.List;
 
 public class CosmicWordValidator implements ConstraintValidator<CosmicWordCheck, String> {
@@ -9,7 +10,10 @@ public class CosmicWordValidator implements ConstraintValidator<CosmicWordCheck,
 
     @Override
     public boolean isValid(String value, ConstraintValidatorContext context) {
-        if (value == null) return false;
-        return COSMIC_WORDS.stream().anyMatch(word -> value.toLowerCase().contains(word));
+        if (value == null || value.isBlank()) {
+            return true;
+        }
+        String normalized = value.toLowerCase();
+        return COSMIC_WORDS.stream().anyMatch(normalized::contains);
     }
 }
