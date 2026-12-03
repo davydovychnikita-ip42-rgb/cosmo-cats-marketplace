@@ -18,10 +18,7 @@ ext {
     minimumCoveragePerFile = 0.8
     filesExcludedFromCoverage = [
             "**/*Application.*",
-            "**/config/*Configuration.*",
-            "**/domain/Cart.*",
-            "**/domain/Category.*",
-            "**/domain/Order.*"
+            "**/config/*Configuration.*"
     ]
 }
 

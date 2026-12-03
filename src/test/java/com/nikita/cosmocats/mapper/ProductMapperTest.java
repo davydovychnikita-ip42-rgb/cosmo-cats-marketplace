@@ -7,34 +7,32 @@ import org.junit.jupiter.api.Test;
 
 import java.math.BigDecimal;
 
-import static org.junit.jupiter.api.Assertions.*;
+import static org.assertj.core.api.Assertions.assertThat;
 
 class ProductMapperTest {
 
     private final ProductMapper mapper = new ProductMapper();
 
     @Test
-    void toDomainShouldMapRequestAndUppercaseName() {
-        ProductCreateRequest request = new ProductCreateRequest("space helmet", new BigDecimal("99.50"));
+    void toProductShouldMapRequestPreservingName() {
+        ProductCreateRequest request = new ProductCreateRequest("Space Helmet", new BigDecimal("99.50"));
 
-        Product domain = mapper.toDomain(request);
+        Product domain = mapper.toProduct(request);
 
-        assertNotNull(domain.getId());
-        assertEquals("SPACE HELMET", domain.getName());
-        assertEquals(new BigDecimal("99.50"), domain.getPrice());
+        assertThat(domain.getId()).isNotBlank();
+        assertThat(domain.getName()).isEqualTo("Space Helmet");
+        assertThat(domain.getPrice()).isEqualByComparingTo("99.50");
     }
 
     @Test
-    void toDtoShouldMapAllFields() {
-        Product product = new Product();
+    void toProductDtoShouldMapAllFields() {
+        Product product = new Product("Comet Laser", new BigDecimal("45.00"));
         product.setId("test-id-1");
-        product.setName("COMET LASER");
-        product.setPrice(new BigDecimal("45.00"));
 
-        ProductResponse response = mapper.toDto(product);
+        ProductResponse response = mapper.toProductDto(product);
 
-        assertEquals("test-id-1", response.id());
-        assertEquals("COMET LASER", response.name());
-        assertEquals(new BigDecimal("45.00"), response.price());
+        assertThat(response.id()).isEqualTo("test-id-1");
+        assertThat(response.name()).isEqualTo("Comet Laser");
+        assertThat(response.price()).isEqualByComparingTo("45.00");
     }
 }
