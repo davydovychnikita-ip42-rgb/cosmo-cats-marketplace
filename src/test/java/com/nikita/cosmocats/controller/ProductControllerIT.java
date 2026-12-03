@@ -1,13 +1,11 @@
 package com.nikita.cosmocats.controller;
 
-import com.nikita.cosmocats.TestcontainersConfiguration;
-import org.springframework.context.annotation.Import;
-
 import com.fasterxml.jackson.databind.ObjectMapper;
-import com.nikita.cosmocats.domain.Product;
 import com.nikita.cosmocats.dto.ProductCreateRequest;
+import com.nikita.cosmocats.dto.ProductResponse;
+import com.nikita.cosmocats.exception.DuplicateProductNameException;
 import com.nikita.cosmocats.exception.GlobalExceptionHandler;
-import com.nikita.cosmocats.mapper.ProductMapper;
+import com.nikita.cosmocats.exception.ProductNotFoundException;
 import com.nikita.cosmocats.service.ProductService;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -20,14 +18,16 @@ import org.springframework.test.web.servlet.MockMvc;
 import java.math.BigDecimal;
 import java.util.List;
 
+import static org.hamcrest.Matchers.containsString;
+import static org.hamcrest.Matchers.not;
 import static org.mockito.ArgumentMatchers.any;
-import static org.mockito.Mockito.when;
-import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
-import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.Mockito.*;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.*;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.*;
 
 @WebMvcTest(ProductController.class)
-@Import({ProductMapper.class, GlobalExceptionHandler.class})
+@Import(GlobalExceptionHandler.class)
 class ProductControllerIT {
 
     @Autowired
@@ -42,28 +42,36 @@ class ProductControllerIT {
     @Test
     void createProductShouldReturnCreatedWhenRequestIsValid() throws Exception {
         ProductCreateRequest request = new ProductCreateRequest("Star Catnip", new BigDecimal("25.50"));
-        Product saved = new Product();
-        saved.setId(1L);
-        saved.setName("STAR CATNIP");
-        saved.setPrice(new BigDecimal("25.50"));
+        ProductResponse saved = new ProductResponse("1", "Star Catnip", new BigDecimal("25.50"));
 
-        when(productService.createProduct(any(Product.class))).thenReturn(saved);
+        when(productService.createProduct(any(ProductCreateRequest.class))).thenReturn(saved);
 
         mockMvc.perform(post("/api/products")
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(objectMapper.writeValueAsString(request)))
                 .andExpect(status().isCreated())
                 .andExpect(jsonPath("$.id").value("1"))
-                .andExpect(jsonPath("$.name").value("STAR CATNIP"))
+                .andExpect(jsonPath("$.name").value("Star Catnip"))
                 .andExpect(jsonPath("$.price").value(25.50));
     }
 
     @Test
+    void createProductShouldReturnConflictWhenNameIsDuplicate() throws Exception {
+        ProductCreateRequest request = new ProductCreateRequest("Star Catnip", new BigDecimal("25.50"));
+        when(productService.createProduct(any(ProductCreateRequest.class)))
+                .thenThrow(new DuplicateProductNameException("Star Catnip"));
+
+        mockMvc.perform(post("/api/products")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(request)))
+                .andExpect(status().isConflict())
+                .andExpect(jsonPath("$.title").value("Duplicate product"))
+                .andExpect(jsonPath("$.status").value(409));
+    }
+
+    @Test
     void getProductsShouldReturnPagedResponse() throws Exception {
-        Product product = new Product();
-        product.setId(1L);
-        product.setName("COMET BED");
-        product.setPrice(new BigDecimal("120.00"));
+        ProductResponse product = new ProductResponse("1", "Comet Bed", new BigDecimal("120.00"));
 
         when(productService.getAllProducts(0, 10)).thenReturn(List.of(product));
         when(productService.count()).thenReturn(1L);
@@ -73,10 +81,65 @@ class ProductControllerIT {
                         .param("size", "10"))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.content[0].id").value("1"))
-                .andExpect(jsonPath("$.content[0].name").value("COMET BED"))
+                .andExpect(jsonPath("$.content[0].name").value("Comet Bed"))
                 .andExpect(jsonPath("$.page").value(0))
                 .andExpect(jsonPath("$.size").value(10))
                 .andExpect(jsonPath("$.totalElements").value(1));
+    }
+
+    @Test
+    void getProductByIdShouldReturnProductWhenFound() throws Exception {
+        ProductResponse product = new ProductResponse("1", "Galaxy Milk", new BigDecimal("15.00"));
+        when(productService.getProductById(1L)).thenReturn(product);
+
+        mockMvc.perform(get("/api/products/1"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.id").value("1"))
+                .andExpect(jsonPath("$.name").value("Galaxy Milk"));
+    }
+
+    @Test
+    void getProductByIdShouldReturnNotFoundWhenMissing() throws Exception {
+        when(productService.getProductById(999L))
+                .thenThrow(new ProductNotFoundException(999L));
+
+        mockMvc.perform(get("/api/products/999"))
+                .andExpect(status().isNotFound())
+                .andExpect(jsonPath("$.title").value("Resource not found"))
+                .andExpect(jsonPath("$.status").value(404))
+                .andExpect(jsonPath("$.instance").value("/api/products/999"));
+    }
+
+    @Test
+    void updateProductShouldReturnUpdatedProduct() throws Exception {
+        ProductCreateRequest request = new ProductCreateRequest("Galaxy Milk XL", new BigDecimal("29.99"));
+        ProductResponse updated = new ProductResponse("1", "Galaxy Milk XL", new BigDecimal("29.99"));
+
+        when(productService.updateProduct(eq(1L), any(ProductCreateRequest.class))).thenReturn(updated);
+
+        mockMvc.perform(put("/api/products/1")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(request)))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.name").value("Galaxy Milk XL"))
+                .andExpect(jsonPath("$.price").value(29.99));
+    }
+
+    @Test
+    void deleteProductShouldReturnNoContent() throws Exception {
+        doNothing().when(productService).deleteProduct(1L);
+
+        mockMvc.perform(delete("/api/products/1"))
+                .andExpect(status().isNoContent());
+    }
+
+    @Test
+    void deleteProductShouldReturnNotFoundWhenMissing() throws Exception {
+        doThrow(new ProductNotFoundException(999L)).when(productService).deleteProduct(999L);
+
+        mockMvc.perform(delete("/api/products/999"))
+                .andExpect(status().isNotFound())
+                .andExpect(jsonPath("$.status").value(404));
     }
 
     @Test
@@ -90,34 +153,24 @@ class ProductControllerIT {
                 .andExpect(jsonPath("$.title").value("Validation failed"))
                 .andExpect(jsonPath("$.status").value(400))
                 .andExpect(jsonPath("$.instance").value("/api/products"))
-                .andExpect(jsonPath("$.detail").exists());
+                .andExpect(jsonPath("$.detail", containsString("cosmic terms")));
     }
 
     @Test
-    void createProductShouldReturnBadRequestWhenNameIsTooShort() throws Exception {
-        ProductCreateRequest invalidRequest = new ProductCreateRequest("St", new BigDecimal("10.00"));
+    void createProductShouldReportNotBlankWithoutCosmicWordErrorWhenNameIsNull() throws Exception {
+        ProductCreateRequest invalidRequest = new ProductCreateRequest(null, new BigDecimal("10.00"));
 
         mockMvc.perform(post("/api/products")
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(objectMapper.writeValueAsString(invalidRequest)))
                 .andExpect(status().isBadRequest())
-                .andExpect(jsonPath("$.status").value(400));
+                .andExpect(jsonPath("$.detail", containsString("must not be blank")))
+                .andExpect(jsonPath("$.detail", not(containsString("cosmic terms"))));
     }
 
     @Test
     void createProductShouldReturnBadRequestWhenPriceIsNegative() throws Exception {
         ProductCreateRequest invalidRequest = new ProductCreateRequest("Galaxy Whiskers", new BigDecimal("-5.00"));
-
-        mockMvc.perform(post("/api/products")
-                        .contentType(MediaType.APPLICATION_JSON)
-                        .content(objectMapper.writeValueAsString(invalidRequest)))
-                .andExpect(status().isBadRequest())
-                .andExpect(jsonPath("$.status").value(400));
-    }
-
-    @Test
-    void createProductShouldReturnBadRequestWhenFieldsAreNull() throws Exception {
-        ProductCreateRequest invalidRequest = new ProductCreateRequest(null, null);
 
         mockMvc.perform(post("/api/products")
                         .contentType(MediaType.APPLICATION_JSON)

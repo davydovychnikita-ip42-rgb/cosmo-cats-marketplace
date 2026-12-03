@@ -9,7 +9,8 @@ import java.math.BigDecimal;
 
 import static com.github.tomakehurst.wiremock.client.WireMock.*;
 import static com.github.tomakehurst.wiremock.core.WireMockConfiguration.wireMockConfig;
-import static org.junit.jupiter.api.Assertions.*;
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 class CosmicCurrencyClientIT {
 
@@ -29,7 +30,7 @@ class CosmicCurrencyClientIT {
         CosmicCurrencyClient client = new CosmicCurrencyClient(wireMock.baseUrl());
         BigDecimal rate = client.getExchangeRate("GALACTIC_CREDIT");
 
-        assertEquals(new BigDecimal("42.50"), rate);
+        assertThat(rate).isEqualByComparingTo("42.50");
         wireMock.verify(1, getRequestedFor(urlEqualTo("/api/rates/GALACTIC_CREDIT")));
     }
 
@@ -40,6 +41,7 @@ class CosmicCurrencyClientIT {
 
         CosmicCurrencyClient client = new CosmicCurrencyClient(wireMock.baseUrl());
 
-        assertThrows(HttpServerErrorException.class, () -> client.getExchangeRate("UNKNOWN"));
+        assertThatThrownBy(() -> client.getExchangeRate("UNKNOWN"))
+                .isInstanceOf(HttpServerErrorException.class);
     }
 }

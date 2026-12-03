@@ -3,6 +3,7 @@ package com.nikita.cosmocats.domain;
 import jakarta.persistence.*;
 import org.hibernate.annotations.NaturalId;
 
+import java.math.BigDecimal;
 import java.time.LocalDateTime;
 import java.util.ArrayList;
 import java.util.List;
@@ -32,14 +33,29 @@ public class Order {
     public Order() {}
 
     public Order(String orderNumber, String customerEmail) {
-        this.orderNumber = orderNumber;
-        this.customerEmail = customerEmail;
+        if (orderNumber == null || orderNumber.isBlank()) {
+            throw new IllegalArgumentException("Order number must not be blank");
+        }
+        if (customerEmail == null || customerEmail.isBlank()) {
+            throw new IllegalArgumentException("Customer email must not be blank");
+        }
+        this.orderNumber = orderNumber.trim();
+        this.customerEmail = customerEmail.trim();
         this.createdAt = LocalDateTime.now();
     }
 
     public void addItem(OrderItem item) {
+        if (item == null) {
+            throw new IllegalArgumentException("Order item must not be null");
+        }
         items.add(item);
         item.setOrder(this);
+    }
+
+    public BigDecimal getTotalSum() {
+        return items.stream()
+                .map(i -> i.getPriceAtPurchase().multiply(BigDecimal.valueOf(i.getQuantity())))
+                .reduce(BigDecimal.ZERO, BigDecimal::add);
     }
 
     public Long getId() { return id; }

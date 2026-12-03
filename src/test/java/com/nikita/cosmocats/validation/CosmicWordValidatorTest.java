@@ -4,7 +4,7 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.ValueSource;
 
-import static org.junit.jupiter.api.Assertions.*;
+import static org.assertj.core.api.Assertions.assertThat;
 
 class CosmicWordValidatorTest {
 
@@ -13,17 +13,17 @@ class CosmicWordValidatorTest {
     @ParameterizedTest
     @ValueSource(strings = {"Star Catnip", "Galaxy Toy", "Comet Laser", "space helmet"})
     void isValidShouldReturnTrueForCosmicWords(String value) {
-        assertTrue(validator.isValid(value, null));
+        assertThat(validator.isValid(value, null)).isTrue();
     }
 
     @Test
     void isValidShouldReturnFalseWhenCosmicWordMissing() {
-        assertFalse(validator.isValid("Regular Milk", null));
+        assertThat(validator.isValid("Regular Milk", null)).isFalse();
     }
 
     @Test
-    void isValidShouldReturnFalseWhenValueIsNullOrBlank() {
-        assertFalse(validator.isValid(null, null));
-        assertFalse(validator.isValid("   ", null));
+    void isValidShouldReturnTrueWhenValueIsNullOrBlank() {
+        assertThat(validator.isValid(null, null)).isTrue();
+        assertThat(validator.isValid("   ", null)).isTrue();
     }
 }

@@ -7,34 +7,41 @@ import org.junit.jupiter.api.Test;
 
 import java.math.BigDecimal;
 
-import static org.junit.jupiter.api.Assertions.*;
+import static org.assertj.core.api.Assertions.assertThat;
 
 class ProductMapperTest {
 
     private final ProductMapper mapper = new ProductMapper();
 
     @Test
-    void toDomainShouldMapRequestAndUppercaseName() {
-        ProductCreateRequest request = new ProductCreateRequest("space helmet", new BigDecimal("99.50"));
+    void toProductShouldMapRequestPreservingName() {
+        ProductCreateRequest request = new ProductCreateRequest("Space Helmet", new BigDecimal("99.50"));
 
-        Product domain = mapper.toDomain(request);
+        Product domain = mapper.toProduct(request);
 
-        org.junit.jupiter.api.Assertions.assertNull(domain.getId());
-        assertEquals("SPACE HELMET", domain.getName());
-        assertEquals(new BigDecimal("99.50"), domain.getPrice());
+        assertThat(domain.getId()).isNull();
+        assertThat(domain.getName()).isEqualTo("Space Helmet");
+        assertThat(domain.getPrice()).isEqualByComparingTo("99.50");
     }
 
     @Test
-    void toDtoShouldMapAllFields() {
-        Product product = new Product();
+    void toProductDtoShouldMapAllFields() {
+        Product product = new Product("Comet Laser", new BigDecimal("45.00"));
         product.setId(1L);
-        product.setName("COMET LASER");
-        product.setPrice(new BigDecimal("45.00"));
 
-        ProductResponse response = mapper.toDto(product);
+        ProductResponse response = mapper.toProductDto(product);
 
-        assertEquals("1", response.id());
-        assertEquals("COMET LASER", response.name());
-        assertEquals(new BigDecimal("45.00"), response.price());
+        assertThat(response.id()).isEqualTo("1");
+        assertThat(response.name()).isEqualTo("Comet Laser");
+        assertThat(response.price()).isEqualByComparingTo("45.00");
+    }
+
+    @Test
+    void toProductDtoShouldHandleNullId() {
+        Product product = new Product("Star Milk", new BigDecimal("12.00"));
+
+        ProductResponse response = mapper.toProductDto(product);
+
+        assertThat(response.id()).isNull();
     }
 }

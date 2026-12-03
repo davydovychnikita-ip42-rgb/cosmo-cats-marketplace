@@ -7,13 +7,15 @@ import org.springframework.stereotype.Component;
 
 @Component
 public class ProductMapper {
-    public ProductResponse toDto(Product product) {
-        return new ProductResponse((product.getId() != null ? product.getId().toString() : null), product.getName(), product.getPrice());
+
+    public ProductResponse toProductDto(Product product) {
+        String id = product.getId() != null ? product.getId().toString() : null;
+        return new ProductResponse(id, product.getName(), product.getPrice());
     }
 
-    public Product toDomain(ProductCreateRequest dto) {
+    public Product toProduct(ProductCreateRequest dto) {
         Product product = new Product();
-        product.setName(dto.name().toUpperCase()); 
+        product.setName(dto.name());
         product.setPrice(dto.price());
         return product;
     }

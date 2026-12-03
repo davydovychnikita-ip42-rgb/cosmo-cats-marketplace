@@ -1,6 +1,7 @@
 package com.nikita.cosmocats.domain;
 
 import jakarta.persistence.*;
+
 import java.math.BigDecimal;
 
 @Entity
@@ -23,6 +24,11 @@ public class Product {
     private Category category;
 
     public Product() {}
+
+    public Product(String name, BigDecimal price) {
+        this.name = name;
+        this.price = price;
+    }
 
     public Product(String name, BigDecimal price, Category category) {
         this.name = name;
