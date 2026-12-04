@@ -1,11 +1,13 @@
 package com.nikita.cosmocats.controller;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
+import com.nikita.cosmocats.config.SecurityConfiguration;
 import com.nikita.cosmocats.dto.ProductCreateRequest;
 import com.nikita.cosmocats.dto.ProductResponse;
 import com.nikita.cosmocats.exception.DuplicateProductNameException;
 import com.nikita.cosmocats.exception.GlobalExceptionHandler;
 import com.nikita.cosmocats.exception.ProductNotFoundException;
+import com.nikita.cosmocats.security.JwtRoleConverter;
 import com.nikita.cosmocats.service.ProductService;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -13,6 +15,8 @@ import org.springframework.boot.test.autoconfigure.web.servlet.WebMvcTest;
 import org.springframework.boot.test.mock.mockito.MockBean;
 import org.springframework.context.annotation.Import;
 import org.springframework.http.MediaType;
+import org.springframework.security.oauth2.jwt.JwtDecoder;
+import org.springframework.security.test.context.support.WithMockUser;
 import org.springframework.test.web.servlet.MockMvc;
 
 import java.math.BigDecimal;
@@ -23,11 +27,12 @@ import static org.hamcrest.Matchers.not;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.*;
+import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.jwt;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.*;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.*;
 
 @WebMvcTest(ProductController.class)
-@Import(GlobalExceptionHandler.class)
+@Import({SecurityConfiguration.class, JwtRoleConverter.class, GlobalExceptionHandler.class})
 class ProductControllerIT {
 
     @Autowired
@@ -39,14 +44,24 @@ class ProductControllerIT {
     @MockBean
     private ProductService productService;
 
+    @MockBean
+    private JwtDecoder jwtDecoder;
+
     @Test
-    void createProductShouldReturnCreatedWhenRequestIsValid() throws Exception {
+    void getProductsShouldReturnUnauthorizedWithoutToken() throws Exception {
+        mockMvc.perform(get("/api/products"))
+                .andExpect(status().isUnauthorized());
+    }
+
+    @Test
+    void createProductShouldReturnCreatedWhenMockJwtIsProvided() throws Exception {
         ProductCreateRequest request = new ProductCreateRequest("Star Catnip", new BigDecimal("25.50"));
         ProductResponse saved = new ProductResponse("1", "Star Catnip", new BigDecimal("25.50"));
 
         when(productService.createProduct(any(ProductCreateRequest.class))).thenReturn(saved);
 
         mockMvc.perform(post("/api/products")
+                        .with(jwt().jwt(j -> j.claim("roles", List.of("ADMIN"))))
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(objectMapper.writeValueAsString(request)))
                 .andExpect(status().isCreated())
@@ -56,6 +71,7 @@ class ProductControllerIT {
     }
 
     @Test
+    @WithMockUser(roles = "ADMIN")
     void createProductShouldReturnConflictWhenNameIsDuplicate() throws Exception {
         ProductCreateRequest request = new ProductCreateRequest("Star Catnip", new BigDecimal("25.50"));
         when(productService.createProduct(any(ProductCreateRequest.class)))
@@ -70,6 +86,7 @@ class ProductControllerIT {
     }
 
     @Test
+    @WithMockUser(roles = "USER")
     void getProductsShouldReturnPagedResponse() throws Exception {
         ProductResponse product = new ProductResponse("1", "Comet Bed", new BigDecimal("120.00"));
 
@@ -88,6 +105,7 @@ class ProductControllerIT {
     }
 
     @Test
+    @WithMockUser(roles = "USER")
     void getProductByIdShouldReturnProductWhenFound() throws Exception {
         ProductResponse product = new ProductResponse("1", "Galaxy Milk", new BigDecimal("15.00"));
         when(productService.getProductById(1L)).thenReturn(product);
@@ -99,6 +117,7 @@ class ProductControllerIT {
     }
 
     @Test
+    @WithMockUser(roles = "USER")
     void getProductByIdShouldReturnNotFoundWhenMissing() throws Exception {
         when(productService.getProductById(999L))
                 .thenThrow(new ProductNotFoundException(999L));
@@ -111,6 +130,7 @@ class ProductControllerIT {
     }
 
     @Test
+    @WithMockUser(roles = "ADMIN")
     void updateProductShouldReturnUpdatedProduct() throws Exception {
         ProductCreateRequest request = new ProductCreateRequest("Galaxy Milk XL", new BigDecimal("29.99"));
         ProductResponse updated = new ProductResponse("1", "Galaxy Milk XL", new BigDecimal("29.99"));
@@ -126,6 +146,7 @@ class ProductControllerIT {
     }
 
     @Test
+    @WithMockUser(roles = "ADMIN")
     void deleteProductShouldReturnNoContent() throws Exception {
         doNothing().when(productService).deleteProduct(1L);
 
@@ -134,6 +155,7 @@ class ProductControllerIT {
     }
 
     @Test
+    @WithMockUser(roles = "ADMIN")
     void deleteProductShouldReturnNotFoundWhenMissing() throws Exception {
         doThrow(new ProductNotFoundException(999L)).when(productService).deleteProduct(999L);
 
@@ -143,6 +165,7 @@ class ProductControllerIT {
     }
 
     @Test
+    @WithMockUser(roles = "ADMIN")
     void createProductShouldReturnBadRequestWhenCosmicWordIsMissing() throws Exception {
         ProductCreateRequest invalidRequest = new ProductCreateRequest("Regular Milk", new BigDecimal("10.00"));
 
@@ -157,6 +180,7 @@ class ProductControllerIT {
     }
 
     @Test
+    @WithMockUser(roles = "ADMIN")
     void createProductShouldReportNotBlankWithoutCosmicWordErrorWhenNameIsNull() throws Exception {
         ProductCreateRequest invalidRequest = new ProductCreateRequest(null, new BigDecimal("10.00"));
 
@@ -169,6 +193,7 @@ class ProductControllerIT {
     }
 
     @Test
+    @WithMockUser(roles = "ADMIN")
     void createProductShouldReturnBadRequestWhenPriceIsNegative() throws Exception {
         ProductCreateRequest invalidRequest = new ProductCreateRequest("Galaxy Whiskers", new BigDecimal("-5.00"));
 

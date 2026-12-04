@@ -5,8 +5,12 @@ import com.nikita.cosmocats.domain.Category;
 import com.nikita.cosmocats.domain.Order;
 import com.nikita.cosmocats.domain.OrderItem;
 import com.nikita.cosmocats.domain.Product;
+import com.nikita.cosmocats.dto.CategoryCreateRequest;
+import com.nikita.cosmocats.dto.CategoryResponse;
 import com.nikita.cosmocats.dto.ProductCreateRequest;
 import com.nikita.cosmocats.dto.ProductResponse;
+import com.nikita.cosmocats.exception.CategoryNotFoundException;
+import com.nikita.cosmocats.mapper.CategoryMapper;
 import com.nikita.cosmocats.mapper.ProductMapper;
 import com.nikita.cosmocats.service.CategoryService;
 import com.nikita.cosmocats.service.OrderService;
@@ -32,6 +36,7 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 @AutoConfigureTestDatabase(replace = AutoConfigureTestDatabase.Replace.NONE)
 @Import({
         TestcontainersConfiguration.class,
+        CategoryMapper.class,
         ProductMapper.class,
         CategoryService.class,
         ProductService.class,
@@ -62,14 +67,17 @@ class DatabaseIntegrationIT {
 
     @Test
     void shouldPerformCategoryCrud() {
-        Category saved = categoryService.createCategory(new Category("Space Treats"));
-        assertThat(saved.getId()).isNotNull();
-        assertThat(categoryService.findById(saved.getId())).isPresent();
-        assertThat(categoryService.getAllCategories()).extracting(Category::getName).contains("Space Treats");
+        CategoryResponse saved = categoryService.createCategory(new CategoryCreateRequest("Space Treats"));
+        assertThat(saved.id()).isNotNull();
+        assertThat(categoryService.getCategoryById(saved.id()).name()).isEqualTo("Space Treats");
+        assertThat(categoryService.getAllCategories()).extracting(CategoryResponse::name).contains("Space Treats");
         assertThat(categoryRepository.findByName("Space Treats")).isPresent();
 
-        categoryService.deleteById(saved.getId());
-        assertThat(categoryService.findById(saved.getId())).isEmpty();
+        categoryService.deleteById(saved.id());
+        assertThatThrownBy(() -> categoryService.getCategoryById(saved.id()))
+                .isInstanceOf(CategoryNotFoundException.class);
+        assertThatThrownBy(() -> categoryService.deleteById(saved.id()))
+                .isInstanceOf(CategoryNotFoundException.class);
     }
 
     @Test
@@ -91,7 +99,7 @@ class DatabaseIntegrationIT {
 
     @Test
     void shouldEnforceUniqueProductNameWithinCategory() {
-        Category category = categoryService.createCategory(new Category("Cosmic Gear"));
+        Category category = categoryRepository.saveAndFlush(new Category("Cosmic Gear"));
         productRepository.saveAndFlush(new Product("Star Helmet", new BigDecimal("50.00"), category));
         assertThat(productRepository.findByCategoryId(category.getId())).hasSize(1);
 
@@ -121,7 +129,7 @@ class DatabaseIntegrationIT {
 
     @Test
     void shouldReturnNonOverlappingSortedPagesEvenAfterUpdate() {
-        Category category = categoryService.createCategory(new Category("Paged Gear"));
+        Category category = categoryRepository.saveAndFlush(new Category("Paged Gear"));
         List<Product> saved = productRepository.saveAllAndFlush(List.of(
                 new Product("Star Item 1", new BigDecimal("10.00"), category),
                 new Product("Star Item 2", new BigDecimal("20.00"), category),
@@ -166,7 +174,7 @@ class DatabaseIntegrationIT {
 
     @Test
     void shouldSaveOrderWithNaturalIdAndReturnMostBoughtProductsProjection() {
-        Category category = categoryService.createCategory(new Category("Galactic Toys"));
+        Category category = categoryRepository.saveAndFlush(new Category("Galactic Toys"));
         Product laser = productRepository.saveAndFlush(new Product("Comet Laser", new BigDecimal("12.50"), category));
         Product catnip = productRepository.saveAndFlush(new Product("Star Catnip", new BigDecimal("8.00"), category));
 

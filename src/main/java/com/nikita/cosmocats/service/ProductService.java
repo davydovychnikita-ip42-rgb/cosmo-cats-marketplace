@@ -8,6 +8,7 @@ import com.nikita.cosmocats.mapper.ProductMapper;
 import com.nikita.cosmocats.repository.ProductRepository;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Sort;
+import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -25,12 +26,14 @@ public class ProductService {
     }
 
     @Transactional
+    @PreAuthorize("hasRole('ADMIN')")
     public ProductResponse createProduct(ProductCreateRequest request) {
         Product saved = productRepository.save(productMapper.toProduct(request));
         return productMapper.toProductDto(saved);
     }
 
     @Transactional(readOnly = true)
+    @PreAuthorize("hasAnyRole('USER', 'ADMIN')")
     public List<ProductResponse> getAllProducts(int page, int size) {
         return productRepository.findAll(PageRequest.of(page, size, Sort.by("id")))
                 .stream()
@@ -39,6 +42,7 @@ public class ProductService {
     }
 
     @Transactional(readOnly = true)
+    @PreAuthorize("hasAnyRole('USER', 'ADMIN')")
     public ProductResponse getProductById(Long id) {
         Product product = productRepository.findById(id)
                 .orElseThrow(() -> new ProductNotFoundException(id));
@@ -46,6 +50,7 @@ public class ProductService {
     }
 
     @Transactional
+    @PreAuthorize("hasRole('ADMIN')")
     public ProductResponse updateProduct(Long id, ProductCreateRequest request) {
         Product existing = productRepository.findById(id)
                 .orElseThrow(() -> new ProductNotFoundException(id));
@@ -55,6 +60,7 @@ public class ProductService {
     }
 
     @Transactional
+    @PreAuthorize("hasRole('ADMIN')")
     public void deleteProduct(Long id) {
         if (!productRepository.existsById(id)) {
             throw new ProductNotFoundException(id);
@@ -63,6 +69,7 @@ public class ProductService {
     }
 
     @Transactional(readOnly = true)
+    @PreAuthorize("hasAnyRole('USER', 'ADMIN')")
     public long count() {
         return productRepository.count();
     }
