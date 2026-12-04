@@ -1,0 +1,24 @@
+{
+  "request": {
+    "method": "GET",
+    "url": "/.well-known/jwks.json"
+  },
+  "response": {
+    "status": 200,
+    "headers": {
+      "Content-Type": "application/json"
+    },
+    "jsonBody": {
+      "keys": [
+        {
+          "kty": "RSA",
+          "use": "sig",
+          "alg": "RS256",
+          "kid": "cosmocats-key-1",
+          "n": "wjwpg-4vpd1PtW-uKrmvJ1awtG9Y_BCoh8I4KsgqBD8f1dtIHJgkXL4AtxKxXhWNo9Ul60NuzaqfJFe7RW_TbBRt8wWKVeuQe1MEGAx98zFMVQ8B3wQI8iRjWfBuW0uCPV7-Y4CjTqI-kLuy6mlMIW7lY6WKo-raI6oXSpcIijkCnv7DXcaJlwVpEfsCxT6FRfCVkDoRh7DcROSr21AxTY41X6ckRWlckECKP4l2GFO5BwnalS0QoQ96JgmocQcQDKToo1gSgM4zuPYTeLL3-F38PlJDw9Pq0zphwMcrodbonsLGUrJPOb77CLQGFWWizc5EOucSNIV0KIjPmyCY3Q",
+          "e": "AQAB"
+        }
+      ]
+    }
+  }
+}
